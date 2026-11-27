@@ -15,13 +15,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract source ZIP
+      - name: Extract and locate Android project
         run: |
           ZIP="EvilTwinShield-v5.0-Source.zip"
-          test -f "$ZIP"
+          if [ ! -f "$ZIP" ]; then
+            echo "Source ZIP tidak ditemukan!"
+            ls -la
+            exit 1
+          fi
+
           mkdir source
           unzip -q "$ZIP" -d source
-          cp -R source/. .
+
+          SETTINGS=$(find source -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "File Gradle tidak ditemukan di dalam ZIP."
+            find source -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Proyek ditemukan di: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -44,11 +60,12 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: EvilTwinShield-v5.0-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
