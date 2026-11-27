@@ -15,13 +15,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract source ZIP
+      - name: Extract source ZIP
         run: |
           ZIP="EvilTwinShield-v5.0-Source.zip"
-          if [ ! -f "$ZIP" ]; then
-            echo "Source ZIP tidak ditemukan: $ZIP"
-            exit 1
-          fi
+          test -f "$ZIP"
           mkdir source
           unzip -q "$ZIP" -d source
           cp -R source/. .
@@ -38,14 +35,15 @@ jobs:
           gradle-version: '8.9'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK 35
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses || true
 
-      - name: Build Debug APK
+      - name: Build APK
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
