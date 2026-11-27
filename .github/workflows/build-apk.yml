@@ -15,12 +15,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and locate Android project
+      - name: Extract and locate source
         run: |
           ZIP="EvilTwinShield-v5.0-Source.zip"
           if [ ! -f "$ZIP" ]; then
-            echo "Source ZIP tidak ditemukan!"
-            ls -la
+            echo "Source ZIP tidak ditemukan"
             exit 1
           fi
 
@@ -30,16 +29,15 @@ jobs:
           SETTINGS=$(find source -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "File Gradle tidak ditemukan di dalam ZIP."
+            echo "File settings Gradle tidak ditemukan"
             find source -maxdepth 5 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Proyek ditemukan di: $PROJECT_DIR"
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,9 +53,22 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Install Android SDK 35
+      - name: Install Android SDK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Fix Java JVM target
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          cat >> app/build.gradle.kts <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          EOF
 
       - name: Build APK
         working-directory: ${{ env.PROJECT_DIR }}
